@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b6cf6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Bill Split</title>
+<style>
+  :root{
+    --bg:#f3f4f7; --card:#ffffff; --text:#141a24; --muted:#6b7280;
+    --line:#e6e8ee; --accent:#3b6cf6; --accent-soft:rgba(59,108,246,.12);
+    --amber-soft:rgba(245,158,11,.16); --amber-line:#f0c26b;
+    --danger:#e5484d; --danger-soft:rgba(229,72,77,.14);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1116; --card:#171b22; --text:#e8eaee; --muted:#9aa3b2;
+      --line:#252b35; --accent:#6f92ff; --accent-soft:rgba(111,146,255,.16);
+      --amber-soft:rgba(245,158,11,.18); --amber-line:#7a5a1e;
+      --danger:#ff6b6f; --danger-soft:rgba(255,107,111,.18);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);font-size:16px;line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  }
+  .hidden{display:none!important}
+  .wrap{max-width:520px;margin:0 auto;padding:0 12px}
+
+  /* top bar */
+  .topbar{
+    position:sticky;top:0;z-index:20;background:var(--bg);
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:calc(10px + env(safe-area-inset-top)) 12px 10px;
+    max-width:520px;margin:0 auto;
+  }
+  .tlabel{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .tamount{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+  .tsub{font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+  .iconbtn{
+    width:42px;height:42px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card);color:var(--muted);font-size:19px;cursor:pointer;
+    display:grid;place-items:center;flex:0 0 auto;
+  }
+  .iconbtn:active{transform:scale(.94)}
+
+  /* cards */
+  .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;
+        box-shadow:0 1px 2px rgba(0,0,0,.05),0 1px 8px rgba(0,0,0,.03)}
+  .card h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);
+           margin:0 0 10px;font-weight:700}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .card-head h2{margin:0}
+  .hint{font-size:11.5px;color:var(--muted)}
+  .muted{color:var(--muted);font-size:13.5px}
+
+  /* members */
+  .member{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .member:last-child{border-bottom:0}
+  .seg3{display:flex;gap:2px;background:var(--bg);padding:3px;border-radius:11px;flex:0 0 auto}
+  .seg3 button{
+    width:34px;height:32px;border:0;border-radius:8px;background:transparent;
+    font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center;
+    opacity:.42;transition:.12s;padding:0;
+  }
+  .seg3 button.on{opacity:1}
+  .seg3 button[data-st="alcohol"].on{background:var(--amber-soft);box-shadow:inset 0 0 0 1px var(--amber-line)}
+  .seg3 button[data-st="nonalcohol"].on{background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+  .seg3 button[data-st="noshow"].on{background:var(--danger-soft);box-shadow:inset 0 0 0 1px rgba(229,72,77,.5)}
+  .seg3 button:active{transform:scale(.92)}
+  .mname{
+    flex:1;text-align:left;background:none;border:0;color:var(--text);
+    font:inherit;font-weight:600;padding:6px 0;cursor:pointer;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .member.noshow .mname{text-decoration:line-through;color:var(--muted)}
+  .x{
+    width:34px;height:34px;border-radius:9px;border:0;background:transparent;
+    color:var(--muted);font-size:15px;cursor:pointer;flex:0 0 auto;
+  }
+  .x:active{background:var(--bg);color:var(--danger)}
+  .legend{font-size:11.5px;color:var(--muted);padding-top:8px}
+
+  /* highlight for a freshly added member */
+  @keyframes flashRow{
+    0%{background:var(--accent-soft)}
+    100%{background:transparent}
+  }
+  .member.just-added{animation:flashRow 1.2s ease-out}
+
+  /* inputs */
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .input{
+    width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);
+    border-radius:11px;padding:11px 12px;font-size:16px;font-family:inherit;outline:none;min-width:0;
+  }
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .input.price{width:110px;flex:0 0 auto;text-align:right}
+  .input.big{
+    font-size:24px;font-weight:800;padding:13px 14px;text-align:right;
+    letter-spacing:-.01em;font-variant-numeric:tabular-nums;
+  }
+  .btn{
+    border:0;border-radius:11px;padding:12px 16px;font-size:15px;font-weight:700;
+    font-family:inherit;cursor:pointer;transition:.15s;
+  }
+  .btn:active{transform:scale(.98)}
+  .btn.primary{background:var(--accent);color:#fff;flex:1}
+  .btn.ghost{background:var(--bg);color:var(--muted)}
+  .btn.small{padding:8px 14px;font-size:13.5px;border-radius:10px;background:var(--accent-soft);color:var(--accent)}
+  .field-label{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
+  .subhead{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 2px;font-size:13px;font-weight:700}
+  .restaurant-field{margin-bottom:14px}
+
+  /* alcohol items */
+  .alcitem{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .alcitem:last-child{border-bottom:0}
+  .aname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  .aprice{font-variant-numeric:tabular-nums;font-weight:700}
+  .minibtn{
+    border:0;background:transparent;color:var(--muted);font-size:15px;
+    width:32px;height:32px;border-radius:8px;cursor:pointer;flex:0 0 auto;
+  }
+  .minibtn:active{background:var(--bg);color:var(--danger)}
+
+  /* charges */
+  .charges{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  .charge-row{display:flex;align-items:center;gap:10px;padding:5px 0}
+  .charge-row label{flex:1;font-size:14.5px}
+  .rate-wrap{display:flex;align-items:center;gap:6px}
+  .rate{
+    width:70px;border:1px solid var(--line);background:var(--card);color:var(--text);
+    border-radius:9px;padding:8px 9px;font-size:15px;text-align:right;
+    font-family:inherit;outline:none;font-variant-numeric:tabular-nums;
+  }
+  .rate:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  .pct{color:var(--muted);font-size:13.5px}
+  .check{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:13.5px;color:var(--muted);cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--accent);flex:0 0 auto}
+
+  /* summary */
+  .summary{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+  .srow{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;color:var(--muted)}
+  .srow span:last-child{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+  .srow.big{font-size:16px;padding-top:8px}
+  .srow.big span{font-weight:800;color:var(--text)}
+  .warn{
+    margin-top:8px;background:var(--amber-soft);border:1px solid var(--amber-line);
+    color:var(--text);border-radius:10px;padding:9px 11px;font-size:13px;
+  }
+
+  /* results */
+  .res{padding:10px 0;border-bottom:1px solid var(--line)}
+  .res:last-child{border-bottom:0}
+  .res-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .res-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .res-total{font-weight:800;font-variant-numeric:tabular-nums;flex:0 0 auto;font-size:17px}
+  .res-sub{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+  .res.noshow .res-name{text-decoration:line-through;color:var(--muted);font-weight:600}
+  .res.noshow .res-total{color:var(--muted);font-weight:700}
+  .res.noshow .res-sub{color:var(--muted)}
+  .divider-label{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.06em;
+                 text-transform:uppercase;padding:12px 0 2px;border-top:1px dashed var(--line);margin-top:8px}
+  .footnote{text-align:center;font-size:11.5px;color:var(--muted);padding:4px 0 20px}
+
+  /* toast */
+  .toast{
+    position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));
+    transform:translate(-50%,16px);background:var(--text);color:var(--card);
+    padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;
+    opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:80vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div>
+    <div class="tlabel">Grand total</div>
+    <div class="tamount" id="grandTotal">฿0.00</div>
+    <div class="tsub" id="grandSub">enter a total to split</div>
+  </div>
+  <button class="iconbtn" id="resetBtn" title="New bill" aria-label="New bill">↺</button>
+</header>
+
+<div class="wrap">
+
+  <!-- MEMBERS -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Members</h2>
+      <span class="hint">sorted by usage · saved on device</span>
+    </div>
+    <ul id="memberList" style="list-style:none;margin:0;padding:0"></ul>
+    <div class="legend">🍺 alcohol · 🥤 non-alcohol · 🚫 no show (not charged)</div>
+    <form id="memberForm" class="row" autocomplete="off">
+      <input class="input" id="memberName" placeholder="Add member…" maxlength="24">
+      <button class="btn primary" style="flex:0 0 auto;padding:12px 20px" type="submit">Add</button>
+    </form>
+  </section>
+
+  <!-- BILL -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Bill</h2>
+      <span class="hint" id="alcHint"></span>
+    </div>
+
+    <div class="restaurant-field">
+      <label class="field-label" for="restaurantInput">Restaurant <span class="hint">optional</span></label>
+      <input class="input" id="restaurantInput" placeholder="e.g. Sushi Ichiban" maxlength="40" autocomplete="off">
+    </div>
+
+    <label class="field-label" for="grandInput">Grand total</label>
+    <input class="input big" id="grandInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+
+    <div class="subhead">
+      <span>🍺 Alcohol items</span>
+      <span class="hint">only drinkers share these</span>
+    </div>
+    <ul id="alcList" style="list-style:none;margin:0;padding:0"></ul>
+    <div id="alcEmpty" class="muted" style="padding:6px 0">No alcohol items — everyone shares the whole bill.</div>
+
+    <form id="alcForm" class="row" autocomplete="off">
+      <input class="input price" id="alcAmount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00">
+      <input class="input" id="alcLabel" placeholder="Label (optional)" maxlength="24">
+      <button class="btn ghost" style="flex:0 0 auto;padding:12px 16px" type="submit">Add</button>
+    </form>
+
+    <div class="charges">
+      <div class="charge-row">
+        <label for="svcRate">Service charge</label>
+        <div class="rate-wrap">
+          <input class="rate" id="svcRate" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0">
+          <span class="pct">%</span>
+        </div>
+      </div>
+      <div class="charge-row">
+        <label for="vatRate">VAT</label>
+        <div class="rate-wrap">
+          <input class="rate" id="vatRate" type="number" inputmode="decimal" step="0.5" min="0" placeholder="0">
+          <span class="pct">%</span>
+        </div>
+      </div>
+      <label class="check" id="inclChargesRow">
+        <input type="checkbox" id="inclCharges">
+        Grand total already includes service &amp; VAT
+      </label>
+      <label class="check" id="vatOnSvcRow">
+        <input type="checkbox" id="vatOnSvc">
+        VAT applies on top of service charge
+      </label>
+
+      <div class="summary" id="billSummary"></div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Who pays what</h2>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="hint" id="perHead"></span>
+        <button class="btn small" id="copyBtn">Copy</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <div class="footnote">Service &amp; VAT are shared in proportion to what each person consumed.</div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------ utils ------------------------------ */
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  let uidSeq = 0;
+  const uid = () => (++uidSeq).toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num = n => { const v = Number(n); return isFinite(v) ? v : 0; };
+  const money = n => '฿' + (Math.round(num(n) * 100) / 100)
+    .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const STATUSES = ['alcohol', 'nonalcohol', 'noshow'];
+  const EMOJI = { alcohol: '🍺', nonalcohol: '🥤', noshow: '🚫' };
+
+  /* ------------------------------ cache ------------------------------ */
+  const LS_MEMBERS = 'billsplit.members.v2';
+  const LS_BILL    = 'billsplit.bill.v3';
+
+  function billDefault() {
+    return { grand: '', alcohol: [], svcRate: 0, vatRate: 0,
+             vatOnSvc: true, inclCharges: true, restaurant: '' };
+  }
+
+  function normMember(m, i) {
+    const out = Object.assign({ hits: 0, idx: i }, m || {});
+    if (!STATUSES.includes(out.status)) {
+      out.status = out.drinks === true ? 'alcohol' : 'nonalcohol';
+    }
+    delete out.drinks;
+    delete out.touched;
+    if (typeof out.idx !== 'number') out.idx = i;
+    return out;
+  }
+
+  function defaultMembers() {
+    return ['Alex', 'Bella', 'Chris', 'Dana'].map((name, i) =>
+      normMember({ id: uid(), name, status: i < 2 ? 'alcohol' : 'nonalcohol', hits: 0, idx: i }, i)
+    );
+  }
+
+  function loadMembers() {
+    try {
+      const raw = localStorage.getItem(LS_MEMBERS);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && arr.length) {
+          const ok = arr.filter(m => m && m.id && m.name);
+          if (ok.length) return ok.map(normMember);
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return defaultMembers();
+  }
+
+  function loadBill() {
+    try {
+      const raw = localStorage.getItem(LS_BILL);
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o && typeof o === 'object') return Object.assign(billDefault(), o);
+      }
+    } catch (e) { /* ignore */ }
+    return billDefault();
+  }
+
+  function saveMembers() { try { localStorage.setItem(LS_MEMBERS, JSON.stringify(members)); } catch (e) {} }
+  function saveBill()    { try { localStorage.setItem(LS_BILL, JSON.stringify(bill)); } catch (e) {} }
+
+  let members = loadMembers();
+  let bill    = loadBill();
+
+  /* ---------------------------- ordering ----------------------------- */
+  function sortedMembers() {
+    return members.slice().sort((a, b) =>
+      (b.hits || 0) - (a.hits || 0) ||
+      (a.idx || 0) - (b.idx || 0)
+    );
+  }
+
+  /* ---------------------------- the math ----------------------------- */
+  function chargesOn() {
+    return num(bill.svcRate) > 0 || num(bill.vatRate) > 0;
+  }
+
+  function compute() {
+    const G   = Math.max(0, num(bill.grand));
+    const s   = Math.max(0, num(bill.svcRate)) / 100;
+    const v   = Math.max(0, num(bill.vatRate)) / 100;
+    const on  = chargesOn();
+    const inc = !!bill.inclCharges && on;
+    const onSvc = !!bill.vatOnSvc;
+
+    let subtotal = 0, service = 0, vat = 0, total = 0;
+
+    if (G > 0) {
+      if (!on) {
+        subtotal = G;
+        total    = G;
+      } else if (inc) {
+        total = G;
+        const mult = onSvc ? (1 + s) * (1 + v) : (1 + s + v);
+        subtotal = mult > 0 ? total / mult : total;
+        service  = subtotal * s;
+        vat      = Math.max(0, total - subtotal - service);
+      } else {
+        subtotal = G;
+        service  = subtotal * s;
+        vat      = (onSvc ? subtotal + service : subtotal) * v;
+        total    = subtotal + service + vat;
+      }
+    }
+
+    const active = members.filter(m => m.status !== 'noshow');
+    const N = active.length;
+    const D = active.filter(m => m.status === 'alcohol').length;
+    const noShowCount = members.length - N;
+
+    const alcItems = Array.isArray(bill.alcohol) ? bill.alcohol : [];
+    const alcSum   = alcItems.reduce((a, x) => a + num(x.amount), 0);
+    let   alc      = Math.min(alcSum, subtotal);
+    const over     = subtotal > 0 && alcSum > subtotal + 1e-9;
+
+    let alcPool  = alc;
+    let foodPool = subtotal - alc;
+    let noDrinkers = false;
+
+    if (D === 0 && alcPool > 0 && N > 0) {
+      noDrinkers = true;
+      foodPool = subtotal;
+      alcPool = 0;
+    }
+
+    const noActive = N === 0;
+
+    const rows = members.map(m => {
+      if (m.status === 'noshow' || noActive) {
+        return {
+          id: m.id, member: m, base: 0, svc: 0, vat: 0, total: 0,
+          noShow: m.status === 'noshow'
+        };
+      }
+      let base = foodPool / N;
+      if (m.status === 'alcohol' && D > 0) base += alcPool / D;
+      const ratio = subtotal > 0 ? base / subtotal : 0;
+      return {
+        id: m.id, member: m, base,
+        svc: service * ratio,
+        vat: vat * ratio,
+        total: total * ratio,
+        noShow: false
+      };
+    });
+
+    return { G, subtotal, service, vat, total, alcSum, alc: alcPool,
+             food: subtotal - alcPool, over, noDrinkers, rows,
+             drinkerCount: D, memberCount: members.length,
+             activeCount: N, noShowCount, noActive, chargesOn: on };
+  }
+
+  /* ---------------------------- rendering ---------------------------- */
+  function render() {
+    renderMembers();
+    renderAlcohol();
+    updateChargeVisibility();
+    renderComputed();
+    saveBill();
+  }
+
+  function renderComputed() {
+    const r = compute();
+    renderBillSummary(r);
+    renderResults(r);
+
+    $('#grandTotal').textContent = money(r.total);
+
+    if (r.subtotal > 0) {
+      if (r.chargesOn && (r.service > 0 || r.vat > 0)) {
+        $('#grandSub').textContent =
+          'subtotal ' + money(r.subtotal) +
+          ' · svc ' + money(r.service) +
+          ' · vat ' + money(r.vat);
+      } else {
+        $('#grandSub').textContent = 'subtotal ' + money(r.subtotal) + ' · no service or VAT';
+      }
+    } else {
+      $('#grandSub').textContent = 'enter a total to split';
+    }
+
+    $('#alcHint').textContent = r.alcSum > 0
+      ? money(r.alcSum) + ' · ' + r.drinkerCount + ' drinker' + (r.drinkerCount === 1 ? '' : 's')
+      : '';
+  }
+
+  function segBtn(m, st, label) {
+    const on = m.status === st;
+    return '<button type="button" data-act="setstatus" data-id="' + m.id + '" data-st="' + st + '"' +
+      ' class="' + (on ? 'on' : '') + '" aria-label="' + label + '" title="' + label + '"' +
+      ' aria-pressed="' + (on ? 'true' : 'false') + '">' + EMOJI[st] + '</button>';
+  }
+
+  function memberRowEl(m) {
+    const li = document.createElement('li');
+    li.className = 'member' + (m.status === 'noshow' ? ' noshow' : '');
+    li.dataset.row = m.id;
+    li.innerHTML =
+      '<div class="seg3" role="group" aria-label="Attendance for ' + esc(m.name) + '">' +
+        segBtn(m, 'alcohol', 'Alcohol') +
+        segBtn(m, 'nonalcohol', 'Non-alcohol') +
+        segBtn(m, 'noshow', 'No show') +
+      '</div>' +
+      '<button class="mname" data-act="rename" data-id="' + m.id + '">' + esc(m.name) + '</button>' +
+      '<button class="x" data-act="delmember" data-id="' + m.id + '" aria-label="Remove">✕</button>';
+    return li;
+  }
+
+  function renderMembers() {
+    const ul = $('#memberList');
+    ul.innerHTML = '';
+    const list = sortedMembers();
+    if (!list.length) {
+      ul.innerHTML = '<li class="muted" style="padding:6px 0">No members yet.</li>';
+      return;
+    }
+    list.forEach(m => ul.appendChild(memberRowEl(m)));
+  }
+
+  function renderAlcohol() {
+    const ul = $('#alcList');
+    const items = Array.isArray(bill.alcohol) ? bill.alcohol : [];
+    ul.innerHTML = '';
+    items.forEach(it => {
+      const li = document.createElement('li');
+      li.className = 'alcitem';
+      li.innerHTML =
+        '<span class="aname">' + esc(it.label || 'Alcohol') + '</span>' +
+        '<span class="aprice">' + money(it.amount) + '</span>' +
+        '<button class="minibtn" data-del="' + it.id + '" aria-label="Remove">✕</button>';
+      ul.appendChild(li);
+    });
+    $('#alcEmpty').classList.toggle('hidden', items.length > 0);
+  }
+
+  function updateChargeVisibility() {
+    const on = chargesOn();
+    $('#inclChargesRow').classList.toggle('hidden', !on);
+    $('#vatOnSvcRow').classList.toggle('hidden', !on);
+  }
+
+  function renderBillSummary(r) {
+    const el = $('#billSummary');
+    const warns = [];
+    if (r.over) warns.push('Alcohol items (' + money(r.alcSum) + ') exceed the subtotal — capped at ' + money(r.alc) + '.');
+    if (r.noDrinkers) warns.push('No drinkers marked — alcohol is being split among everyone who showed up.');
+    if (r.noActive && r.memberCount > 0) warns.push('Everyone is marked as no show — nobody to charge.');
+    if (!r.memberCount) warns.push('Add members to see the split.');
+
+    let html = '<div class="srow"><span>Subtotal</span><span>' + money(r.subtotal) + '</span></div>';
+
+    if (r.service > 0) {
+      html += '<div class="srow"><span>Service ' + num(bill.svcRate) + '%</span><span>' + money(r.service) + '</span></div>';
+    }
+    if (r.vat > 0) {
+      html += '<div class="srow"><span>VAT ' + num(bill.vatRate) + '%</span><span>' + money(r.vat) + '</span></div>';
+    }
+    if (r.noShowCount > 0) {
+      html += '<div class="srow"><span>No show (not charged)</span><span>' + r.noShowCount + ' ppl</span></div>';
+    }
+
+    html += '<div class="srow big"><span>Total</span><span>' + money(r.total) + '</span></div>';
+    html += warns.map(w => '<div class="warn">⚠ ' + esc(w) + '</div>').join('');
+
+    el.innerHTML = html;
+  }
+
+  function resRow(m, row) {
+    const d = document.createElement('div');
+    d.className = 'res' + (row.noShow ? ' noshow' : '');
+    d.innerHTML =
+      '<div class="res-top">' +
+        '<span class="res-name">' + EMOJI[m.status] + ' ' + esc(m.name) + '</span>' +
+        '<span class="res-total">' + (row.noShow ? '—' : money(row.total)) + '</span>' +
+      '</div>' +
+      '<div class="res-sub">' + (row.noShow
+        ? 'no show — not charged'
+        : 'items ' + money(row.base) + ' · svc ' + money(row.svc) + ' · vat ' + money(row.vat)
+      ) + '</div>';
+    return d;
+  }
+
+  function renderResults(r) {
+    const el = $('#results');
+    const list = sortedMembers();
+    el.innerHTML = '';
+    $('#perHead').textContent = '';
+
+    if (!list.length) {
+      el.innerHTML = '<p class="muted">Add members to see the split.</p>';
+      return;
+    }
+    if (r.total <= 0) {
+      el.innerHTML = '<p class="muted">Enter a grand total to split.</p>';
+      return;
+    }
+    if (r.noActive) {
+      el.innerHTML = '<p class="muted">Everyone is marked as no show — nobody to charge.</p>';
+      return;
+    }
+
+    $('#perHead').textContent = 'avg ' + money(r.total / r.activeCount);
+
+    list.filter(m => m.status !== 'noshow').forEach(m => {
+      const row = r.rows.find(x => x.id === m.id) || { base: 0, svc: 0, vat: 0, total: 0 };
+      el.appendChild(resRow(m, row));
+    });
+
+    const noShows = list.filter(m => m.status === 'noshow');
+    if (noShows.length) {
+      const label = document.createElement('div');
+      label.className = 'divider-label';
+      label.textContent = '🚫 No show — not charged';
+      el.appendChild(label);
+      noShows.forEach(m => {
+        const row = r.rows.find(x => x.id === m.id) || { total: 0, noShow: true };
+        el.appendChild(resRow(m, Object.assign({}, row, { noShow: true })));
+      });
+    }
+  }
+
+  /* ----------------------------- inputs ------------------------------ */
+  function syncInputs() {
+    $('#restaurantInput').value = bill.restaurant || '';
+    $('#grandInput').value      = bill.grand == null ? '' : bill.grand;
+    $('#svcRate').value         = bill.svcRate;
+    $('#vatRate').value         = bill.vatRate;
+    $('#vatOnSvc').checked      = !!bill.vatOnSvc;
+    $('#inclCharges').checked   = !!bill.inclCharges;
+  }
+
+  /* ------------------------------ toast ------------------------------ */
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  /* ------------------------------ copy ------------------------------- */
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* fall through */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function buildCopyText(r) {
+    const list = sortedMembers();
+    const restaurant = (bill.restaurant || '').trim();
+    const lines = [];
+    lines.push('🍽 Bill split' + (restaurant ? ' — ' + restaurant : ''));
+
+    if (!r.chargesOn || (r.service === 0 && r.vat === 0)) {
+      lines.push('Total: ' + money(r.total));
+    } else if (bill.inclCharges) {
+      lines.push('Total: ' + money(r.total) +
+        ' (includes ' + num(bill.svcRate) + '% service & ' + num(bill.vatRate) + '% VAT)');
+    } else {
+      lines.push('Total: ' + money(r.total) + ' (subtotal ' + money(r.subtotal) +
+        ' + service ' + money(r.service) + ' + VAT ' + money(r.vat) + ')');
+    }
+
+    if (r.alcSum > 0) {
+      lines.push('🍺 Alcohol ' + money(r.alcSum) + ' shared by ' + r.drinkerCount +
+        ' · 🍽 Food ' + money(r.food) + ' shared by ' + r.activeCount);
+    }
+
+    lines.push('');
+    list.filter(m => m.status !== 'noshow').forEach(m => {
+      const row = r.rows.find(x => x.id === m.id) || { total: 0 };
+      lines.push(EMOJI[m.status] + ' ' + m.name + ': ' + money(row.total));
+    });
+
+    return lines.join('\n');
+  }
+
+  /* ----------------------------- events ------------------------------ */
+  $('#memberForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = $('#memberName');
+    const name = inp.value.trim();
+    if (!name) return;
+
+    const idx = members.reduce((mx, x) => Math.max(mx, (x.idx || 0) + 1), 0);
+    const m = { id: uid(), name, status: 'nonalcohol', hits: 0, idx };
+    members.push(m);
+    saveMembers();
+
+    const ul = $('#memberList');
+    const placeholder = ul.querySelector('.muted');
+    if (placeholder) placeholder.remove();
+
+    const row = memberRowEl(m);
+    row.classList.add('just-added');
+    ul.appendChild(row);
+    try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    setTimeout(() => row.classList.remove('just-added'), 1200);
+
+    inp.value = '';
+    renderComputed();
+    inp.focus();
+  });
+
+  $('#memberList').addEventListener('click', e => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const id  = btn.dataset.id;
+    const m   = members.find(x => x.id === id);
+    if (!m) return;
+
+    if (act === 'setstatus') {
+      const st = btn.dataset.st;
+      if (m.status === st) return;
+
+      m.status = st;
+      m.hits   = (m.hits || 0) + 1;
+
+      const rowEl = btn.closest('.member');
+      if (rowEl) {
+        rowEl.classList.toggle('noshow', st === 'noshow');
+        $$('[data-act="setstatus"]', rowEl).forEach(b => {
+          const on = b.dataset.st === st;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      }
+      saveMembers();
+      renderComputed();
+    } else if (act === 'rename') {
+      const v = prompt('Member name', m.name);
+      if (v !== null && v.trim()) {
+        m.name = v.trim().slice(0, 24);
+        saveMembers();
+        render();
+      }
+    } else if (act === 'delmember') {
+      if (!confirm('Remove ' + m.name + '?')) return;
+      members = members.filter(x => x.id !== id);
+      saveMembers();
+      render();
+    }
+  });
+
+  $('#restaurantInput').addEventListener('input', e => {
+    bill.restaurant = e.target.value;
+    saveBill();
+  });
+
+  $('#alcForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const amount = num($('#alcAmount').value);
+    if (!(amount > 0)) { $('#alcAmount').focus(); return; }
+    if (!Array.isArray(bill.alcohol)) bill.alcohol = [];
+    bill.alcohol.push({ id: uid(), amount, label: $('#alcLabel').value.trim() });
+    $('#alcAmount').value = '';
+    $('#alcLabel').value = '';
+    render();
+    $('#alcAmount').focus();
+  });
+
+  $('#alcList').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    bill.alcohol = (bill.alcohol || []).filter(x => x.id !== b.dataset.del);
+    render();
+  });
+
+  $('#grandInput').addEventListener('input', e => {
+    bill.grand = e.target.value;
+    renderComputed();
+    saveBill();
+  });
+
+  $('#svcRate').addEventListener('input', e => {
+    bill.svcRate = e.target.value;
+    updateChargeVisibility();
+    renderComputed();
+    saveBill();
+  });
+  $('#vatRate').addEventListener('input', e => {
+    bill.vatRate = e.target.value;
+    updateChargeVisibility();
+    renderComputed();
+    saveBill();
+  });
+  $('#vatOnSvc').addEventListener('change', e => {
+    bill.vatOnSvc = e.target.checked; renderComputed(); saveBill();
+  });
+  $('#inclCharges').addEventListener('change', e => {
+    bill.inclCharges = e.target.checked; renderComputed(); saveBill();
+  });
+
+  $('#copyBtn').addEventListener('click', async () => {
+    const r = compute();
+    if (!members.length || r.total <= 0) { toast('Nothing to copy yet'); return; }
+    const ok = await copyText(buildCopyText(r));
+    toast(ok ? 'Copied ✓ paste it in the chat' : 'Copy failed');
+  });
+
+  // new bill — marks everyone as no show and resets all bill fields
+  $('#resetBtn').addEventListener('click', () => {
+    const hasData = bill.grand ||
+      (bill.alcohol && bill.alcohol.length) ||
+      (bill.restaurant || '').trim();
+    if (!hasData) { toast('Already empty'); return; }
+    if (!confirm('Start a new bill? All members will be set to no show.')) return;
+
+    members.forEach(m => { m.status = 'noshow'; });
+    saveMembers();
+
+    bill = billDefault();
+    syncInputs();
+    updateChargeVisibility();
+    render();
+    toast('New bill');
+  });
+
+  /* ------------------------------ init ------------------------------- */
+  syncInputs();
+  updateChargeVisibility();
+  render();
+})();
+</script>
+</body>
+</html>
